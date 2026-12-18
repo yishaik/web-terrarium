@@ -81,7 +81,7 @@ export async function workerRequest(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   headers.set("x-internal-token", token);
   if (init.body) headers.set("content-type", "application/json");
-  const response = await fetch(`${url}${path}`, { ...init, headers, cache: "no-store" });
+  const response = await fetch(`${url}${path}`, { ...init, headers, cache: "no-store", signal: init.signal ?? AbortSignal.timeout(10_000) });
   if (!response.ok) throw new Error(`Garden storage returned ${response.status}`);
   return response;
 }
@@ -89,7 +89,7 @@ export async function workerRequest(path: string, init: RequestInit = {}) {
 export async function getPublicGarden(slug: string): Promise<Garden | null> {
   const url = process.env.AGENT_WORKER_URL;
   if (!url) return null;
-  const response = await fetch(`${url.replace(/\/$/, "")}/gardens/${encodeURIComponent(slug)}`, { cache: "no-store" });
+  const response = await fetch(`${url.replace(/\/$/, "")}/gardens/${encodeURIComponent(slug)}`, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error("Could not load this garden.");
   return response.json() as Promise<Garden>;
@@ -108,7 +108,7 @@ export async function getGardenState(slug: string): Promise<GardenState> {
 export async function getPublicLivingDocument(slug: string): Promise<LivingDocument | null> {
   const url = process.env.AGENT_WORKER_URL;
   if (!url) return null;
-  const response = await fetch(`${url.replace(/\/$/, "")}/gardens/${encodeURIComponent(slug)}/document`, { cache: "no-store" });
+  const response = await fetch(`${url.replace(/\/$/, "")}/gardens/${encodeURIComponent(slug)}/document`, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error("Could not load this living document.");
   const payload = await response.json() as { document?: LivingDocument };
@@ -152,7 +152,7 @@ export async function getOwnerGardens(ownerId: string): Promise<GardenSummary[]>
 export async function getPopularTopics(): Promise<PopularTopic[]> {
   const url = process.env.AGENT_WORKER_URL;
   if (!url) return [];
-  const response = await fetch(`${url.replace(/\/$/, "")}/topics`, { cache: "no-store" });
+  const response = await fetch(`${url.replace(/\/$/, "")}/topics`, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
   if (!response.ok) return [];
   const payload = await response.json() as { topics?: PopularTopic[] };
   return payload.topics ?? [];
@@ -161,7 +161,7 @@ export async function getPopularTopics(): Promise<PopularTopic[]> {
 export async function getSharedRun(id: string): Promise<{ id: string; run: StoredRun; createdAt: string } | null> {
   const url = process.env.AGENT_WORKER_URL;
   if (!url) return null;
-  const response = await fetch(`${url.replace(/\/$/, "")}/shares/${encodeURIComponent(id)}`, { cache: "no-store" });
+  const response = await fetch(`${url.replace(/\/$/, "")}/shares/${encodeURIComponent(id)}`, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error("Could not load this shared research.");
   return response.json() as Promise<{ id: string; run: StoredRun; createdAt: string }>;

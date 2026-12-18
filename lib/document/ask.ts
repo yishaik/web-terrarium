@@ -85,8 +85,9 @@ export async function answerLivingDocumentQuestion({ question, document, token }
     const response = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
       method: "POST",
       headers: { authorization: `Bearer ${authToken}`, "content-type": "application/json" },
-      body: JSON.stringify({ model, messages: [{ role: "system", content: "Answer only from retrieved evidence. Never invent citations or hidden facts." }, { role: "user", content: prompt }], stream: false }),
+      body: JSON.stringify({ model, max_tokens: 1000, messages: [{ role: "system", content: "Answer only from retrieved evidence. Never invent citations or hidden facts." }, { role: "user", content: prompt }], stream: false }),
       cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
     });
     if (!response.ok) return fallback;
     const payload = await response.json() as { choices?: Array<{ message?: { content?: string } }> };

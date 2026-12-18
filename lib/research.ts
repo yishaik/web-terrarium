@@ -125,6 +125,7 @@ async function searchFastcrw(query: string): Promise<ResearchSource[]> {
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify({ query, limit: 6, sources: ["web"] }),
     cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new Error(`fastCRW returned ${response.status}`);
   const payload = await response.json() as { data?: { web?: Record<string, unknown>[] } | Record<string, unknown>[]; web?: Record<string, unknown>[] };
@@ -140,6 +141,7 @@ async function searchFirecrawl(query: string): Promise<ResearchSource[]> {
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify({ query, limit: 6, sources: ["web"] }),
     cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new Error(`Firecrawl returned ${response.status}`);
   const payload = await response.json() as { data?: { web?: Record<string, unknown>[] } | Record<string, unknown>[]; web?: Record<string, unknown>[] };
