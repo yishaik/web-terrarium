@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { getWorkspace, withWorkspace, type DurableObjectStorageLike, type WorkspaceHandle } from "@cloudflare/computer";
 import { isLivingDocument, type LivingDocument } from "../../shared/document";
+import { MAX_SHARE_BODY_BYTES, sanitizeShareRun } from "../../shared/share-run";
 
 type Visibility = "public" | "private";
 type Source = { title: string; url: string; description: string; domain: string };
@@ -236,11 +237,17 @@ export default {
       }
       if (request.method === "POST" && segments.length === 2) {
         if (request.headers.get("x-internal-token") !== env.INTERNAL_TOKEN) return unauthorized();
-        const input = await request.json() as Partial<Share>;
-        if (!input.run || !input.run.query || !Array.isArray(input.run.sources)) return Response.json({ error: "Invalid share" }, { status: 400 });
+        const declaredLength = Number(request.headers.get("content-length") ?? "0");
+        if (Number.isFinite(declaredLength) && declaredLength > MAX_SHARE_BODY_BYTES) return Response.json({ error: "Share too large" }, { status: 413 });
+        const text = await request.text().catch(() => "");
+        if (new TextEncoder().encode(text).length > MAX_SHARE_BODY_BYTES) return Response.json({ error: "Share too large" }, { status: 413 });
+        let input: Partial<Share> | null = null;
+        try { input = JSON.parse(text) as Partial<Share>; } catch { input = null; }
+        const run = sanitizeShareRun(input?.run);
+        if (!run) return Response.json({ error: "Invalid share" }, { status: 400 });
         const id = env.AGENT_WORKSPACE.idFromName(`share:${shareId}`);
         using workspace = await getWorkspace(env.AGENT_WORKSPACE.get(id) as WorkspaceHandle);
-        const share: Share = { id: shareId, createdAt: new Date().toISOString(), run: { ...input.run, query: input.run.query.slice(0, 240), sources: input.run.sources.slice(0, 12), recordedAt: input.run.recordedAt ?? new Date().toISOString() } };
+        const share: Share = { id: shareId, createdAt: new Date().toISOString(), run: { ...run, recordedAt: run.recordedAt ?? new Date().toISOString() } };
         await workspace.fs.writeFile("/share.json", JSON.stringify(share));
         await recordTopic(env, share.run.query);
         return Response.json(share, { status: 201 });

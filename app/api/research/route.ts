@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { syncLivingDocument } from "@/lib/document/sync";
 import { research, type Provider, type ResearchRun } from "@/lib/research";
 import { getGardenResearchContext, workerRequest } from "@/lib/worker";
+import { enforceRateLimit, rateLimitHeaders } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -11,6 +12,11 @@ function isProvider(value: unknown): value is Provider {
 }
 
 export async function POST(request: Request) {
+  // Each call burns crawler + AI quota, including anonymous calls.
+  const limit = enforceRateLimit(request, "research", 5);
+  if (!limit.allowed) {
+    return NextResponse.json({ error: "Too many research requests. Please wait a minute and try again." }, { status: 429, headers: rateLimitHeaders(limit) });
+  }
   const body = await request.json().catch(() => null) as { query?: unknown; provider?: unknown; gardenSlug?: unknown; contextQuery?: unknown } | null;
   const query = typeof body?.query === "string" ? body.query.trim() : "";
   if (!query || query.length > 240) {
